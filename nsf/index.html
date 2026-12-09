@@ -83,9 +83,16 @@ const ASSETS = [{"slug": "galpao-lorena-101", "name": "Galpão Lorena 101", "cat
 const CATMETA = {"galpao": {"label": "Galpões", "color": "#1a5fb4", "emoji": "🏭"}, "aluguel": {"label": "Aluguéis", "color": "#2e9e4f", "emoji": "🏠"}, "lote": {"label": "Lotes", "color": "#e08a1e", "emoji": "📐"}};
 
 const map = L.map('map', { scrollWheelZoom:true }).setView([-22.95,-46.9], 9);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const ruas = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; OpenStreetMap'
-}).addTo(map);
+});
+const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics'
+});
+const rotulos = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '' });
+const satComLabels = L.layerGroup([satelite, rotulos]);
+satComLabels.addTo(map);
+L.control.layers({'Satélite':satComLabels, 'Mapa':ruas}, null, {position:'topright', collapsed:false}).addTo(map);
 
 function pinIcon(color){
   return L.divIcon({

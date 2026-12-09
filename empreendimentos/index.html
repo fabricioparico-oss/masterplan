@@ -173,10 +173,20 @@ var confClass = {exact:"conf-exact", city:"conf-city", guess:"conf-guess"};
 
 // ----- Mapa -----
 var map = L.map('mapa', {scrollWheelZoom:true});
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+var ruas = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom:19,
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
+});
+var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom:19,
+  attribution:'Tiles &copy; Esri, Maxar, Earthstar Geographics'
+});
+var rotulos = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+  maxZoom:19, attribution:''
+});
+var satComLabels = L.layerGroup([satelite, rotulos]);
+satComLabels.addTo(map);
+L.control.layers({'Satélite':satComLabels, 'Mapa':ruas}, null, {position:'topright', collapsed:false}).addTo(map);
 
 var icone = L.divIcon({
   className:'',
