@@ -102,6 +102,12 @@ function pinIcon(color){
   });
 }
 
+// Overrides de posição salvos localmente (modo edição)
+const LS_KEY = 'pinos_nsf';
+let overrides = {};
+try { overrides = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(err){ overrides = {}; }
+ASSETS.forEach(a=>{ if(overrides[a.slug]){ a.lat = overrides[a.slug].lat; a.lon = overrides[a.slug].lon; } });
+
 const markers = {};
 const bounds = [];
 ASSETS.forEach(a=>{
@@ -120,7 +126,14 @@ ASSETS.forEach(a=>{
     + '<div class="pop-info">'+a.info+'</div>'
     + photos
     + '<div class="pop-conf">Confiança do pin: '+a.conf+(a.photos===0?' · sem foto':'')+'</div>';
-  const mk = L.marker([a.lat,a.lon], {icon:pinIcon(m.color)}).addTo(map).bindPopup(html, {maxWidth:280});
+  const mk = L.marker([a.lat,a.lon], {icon:pinIcon(m.color), draggable:false}).addTo(map).bindPopup(html, {maxWidth:280});
+  mk.on('dragend', ()=>{
+    const p = mk.getLatLng();
+    a.lat = +p.lat.toFixed(7); a.lon = +p.lng.toFixed(7);
+    overrides[a.slug] = {lat:a.lat, lon:a.lon};
+    try { localStorage.setItem(LS_KEY, JSON.stringify(overrides)); } catch(err){}
+    atualizarSaida();
+  });
   markers[a.slug]=mk;
   bounds.push([a.lat,a.lon]);
 });
@@ -152,6 +165,56 @@ Object.keys(CATMETA).forEach(cat=>{
 const note = document.createElement('div'); note.className='note';
 note.innerHTML='Rascunho 1 · '+ASSETS.length+' ativos. Pins marcados como <b>cidade</b> são aproximados (centro do município) e devem ser reposicionados visualmente. Fonte: OPORTUNA_DRIVE (contratos, IPTU, matrículas).';
 sb.appendChild(note);
+
+// ===== MODO EDIÇÃO: arrastar pinos e exportar posições =====
+(function(){
+  let editando = false;
+  const btn = document.createElement('button');
+  btn.textContent = '✏️ Editar posições';
+  btn.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:1000;padding:10px 14px;border:none;border-radius:8px;background:#1f5a7a;color:#fff;font:600 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';
+  document.body.appendChild(btn);
+
+  const painel = document.createElement('div');
+  painel.style.cssText = 'position:fixed;bottom:64px;left:16px;z-index:1000;width:min(92vw,360px);background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:12px;display:none;font:13px system-ui,sans-serif';
+  painel.innerHTML =
+    '<div style="font-weight:700;margin-bottom:6px;color:#1f5a7a">Modo edição ativo</div>'+
+    '<div style="color:#555;margin-bottom:8px;line-height:1.35">Arraste cada pino para o lugar certo. Quando terminar, toque em <b>Copiar</b> e me mande o texto no Telegram — eu travo tudo de uma vez.</div>'+
+    '<textarea id="saidaPos" readonly style="width:100%;height:120px;font:12px monospace;border:1px solid #ccc;border-radius:6px;padding:6px;resize:vertical"></textarea>'+
+    '<div style="display:flex;gap:8px;margin-top:8px">'+
+      '<button id="btnCopiar" style="flex:1;padding:8px;border:none;border-radius:6px;background:#1f5a7a;color:#fff;font-weight:600;cursor:pointer">Copiar</button>'+
+      '<button id="btnReset" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;background:#f3f3f3;cursor:pointer">Limpar edições</button>'+
+    '</div>';
+  document.body.appendChild(painel);
+
+  window.atualizarSaida = function(){
+    const txt = ASSETS.map(a=> a.slug + ': ' + a.lat + ', ' + a.lon).join('\n');
+    const ta = document.getElementById('saidaPos');
+    if(ta) ta.value = txt;
+  };
+
+  btn.onclick = ()=>{
+    editando = !editando;
+    for(const s in markers){ editando ? markers[s].dragging.enable() : markers[s].dragging.disable(); }
+    painel.style.display = editando ? 'block' : 'none';
+    btn.textContent = editando ? '✓ Concluir edição' : '✏️ Editar posições';
+    btn.style.background = editando ? '#2e7d32' : '#1f5a7a';
+    if(editando) atualizarSaida();
+  };
+
+  painel.querySelector('#btnCopiar').onclick = function(){
+    const ta = document.getElementById('saidaPos');
+    ta.select();
+    try { navigator.clipboard.writeText(ta.value); } catch(err){ document.execCommand('copy'); }
+    const t = this.textContent; this.textContent = 'Copiado ✓';
+    setTimeout(()=>{ this.textContent = t; }, 1500);
+  };
+  painel.querySelector('#btnReset').onclick = ()=>{
+    if(confirm('Apagar suas edições locais e voltar às posições publicadas?')){
+      try { localStorage.removeItem(LS_KEY); } catch(err){}
+      location.reload();
+    }
+  };
+})();
 </script>
 </body>
 </html>
